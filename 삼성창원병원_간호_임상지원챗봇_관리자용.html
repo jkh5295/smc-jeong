@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>삼성창원병원 간호 임상지원챗봇 (관리자용)</title>
+<style>
+:root {
+  --sam-blue: #1428A0;
+  --sam-blue-dark: #0B1B63;
+  --sam-blue-tint: #EEF1FC;
+  --sam-red: #C81414;
+  --sam-red-tint: #FCEEEE;
+  --ink: #1B1D28;
+  --ink-soft: #6B6F80;
+  --line: #E4E6EF;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, 'Segoe UI', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  background: #EEF0F5;
+  color: var(--ink);
+}
+.topbar {
+  background: linear-gradient(135deg, var(--sam-blue), var(--sam-blue-dark));
+  color: white; padding: 18px 16px 22px; text-align: center;
+}
+.topbar .brand { font-size: 12px; letter-spacing: 2px; opacity: 0.75; font-weight: 600; text-transform: uppercase; }
+.topbar h1 { font-size: 19px; font-weight: 700; margin-top: 4px; }
+.container { max-width: 1240px; margin: -14px auto 30px; padding: 0 16px; }
+.panel { background: white; border-radius: 16px; box-shadow: 0 8px 28px rgba(20,40,160,0.10); padding: 20px; margin-bottom: 16px; }
+
+/* 로그인 */
+.login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.login-card { background: white; border-radius: 16px; box-shadow: 0 8px 28px rgba(20,40,160,0.12); padding: 28px 24px; width: 100%; max-width: 340px; }
+.login-title { font-size: 18px; font-weight: 700; color: var(--sam-blue); text-align: center; }
+.login-sub { font-size: 12.5px; color: var(--ink-soft); text-align: center; margin: 6px 0 18px; }
+.login-card input { width: 100%; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 9px; font-size: 14px; margin-bottom: 10px; font-family: inherit; }
+.login-card input:focus { outline: none; border-color: var(--sam-blue); }
+.login-card button { width: 100%; background: var(--sam-blue); color: white; border: none; padding: 11px; border-radius: 9px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.login-card button:hover { background: var(--sam-blue-dark); }
+.login-error { color: var(--sam-red); font-size: 12.5px; margin-top: 10px; text-align: center; min-height: 16px; }
+
+/* ---- 좌측 사이드바 레이아웃 ---- */
+.layout { display: flex; gap: 16px; align-items: flex-start; }
+.sidebar {
+  width: 190px; flex-shrink: 0; background: white; border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(20,40,160,0.10); padding: 16px 12px; position: sticky; top: 16px;
+}
+.side-user { font-size: 12px; color: var(--ink-soft); padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.side-user b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
+.side-user .links { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.side-user .links a, .side-user .links button {
+  font-size: 11.5px; color: var(--sam-blue); background: none; border: none; text-align: left;
+  padding: 4px 0; cursor: pointer; text-decoration: none;
+}
+.side-btn {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  background: none; border: none; color: var(--ink-soft); text-align: left;
+  padding: 10px 10px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: 4px;
+}
+.side-btn:hover { background: var(--sam-blue-tint); }
+.side-btn.active { background: var(--sam-blue); color: white; }
+.side-badge { background: var(--sam-red); color: white; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 8px; }
+.side-btn.active .side-badge { background: white; color: var(--sam-blue); }
+.content { flex: 1; min-width: 0; }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.log-type { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+.log-type.로그인 { background: #E7F5EC; color: #157347; }
+.log-type.로그인실패 { background: var(--sam-red-tint); color: var(--sam-red); }
+.log-type.질문 { background: var(--sam-blue-tint); color: var(--sam-blue-dark); }
+.log-type.즉시조회 { background: #F1F0FE; color: #5B21B6; }
+.log-type.차단 { background: var(--sam-red-tint); color: var(--sam-red); }
+
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat-card { background: var(--sam-blue-tint); border-radius: 10px; padding: 12px; text-align: center; }
+.stat-card .num { font-size: 22px; font-weight: 700; color: var(--sam-blue-dark); }
+.stat-card .label { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+.warn-banner {
+  background: var(--sam-red-tint); color: var(--sam-red); border-radius: 10px; padding: 10px 14px;
+  font-size: 12.5px; font-weight: 600; margin-top: 12px;
+}
+
+h2.sec-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sec-title .hint { font-size: 11px; font-weight: 500; color: var(--ink-soft); }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink-soft); font-weight: 600; font-size: 11.5px; }
+td select, td input.inline { padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-family: inherit; }
+tr.admin-row { background: var(--sam-blue-tint); }
+.badge-inactive { background: #F3F0FF; color: #6D28D9; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
+.status-대기 { color: #B45309; font-weight: 700; }
+.status-확인함 { color: #1D4ED8; font-weight: 700; }
+.status-반영완료 { color: #157347; font-weight: 700; }
+.status-반려 { color: var(--sam-red); font-weight: 700; }
+
+.btn-mini { background: var(--sam-blue); color: white; border: none; padding: 6px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.btn-mini:hover { background: var(--sam-blue-dark); }
+.btn-mini.danger { background: var(--sam-red); }
+.btn-mini.ghost { background: white; color: var(--sam-blue); border: 1px solid var(--sam-blue-tint); }
+
+.add-user-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.add-user-form input, .add-user-form select { padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 13px; font-family: inherit; }
+.add-user-form label.chk { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-soft); }
+.msg-line { font-size: 12px; margin-top: 8px; min-height: 16px; }
+.empty { color: var(--ink-soft); font-size: 12.5px; padding: 10px 0; }
+.target-tag { font-size: 10.5px; background: var(--sam-blue-tint); color: var(--sam-blue-dark); padding: 1px 6px; border-radius: 6px; }
+
+.log-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+.log-filter input, .log-filter select { padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 12.5px; font-family: inherit; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(20,20,30,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+.modal-card { background: white; border-radius: 14px; padding: 20px; width: 100%; max-width: 380px; }
+.modal-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.modal-card select, .modal-card input, .modal-card textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 9px; font-size: 13.5px; margin-bottom: 10px; font-family: inherit; resize: vertical; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions button { padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
+.modal-actions .btn-cancel { background: var(--line); color: var(--ink); }
+.modal-actions .btn-submit { background: var(--sam-blue); color: white; }
+
+.apply-origin-box { background: #F7F8FC; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.apply-origin-title { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; }
+.apply-origin-meta { font-size: 11.5px; color: var(--ink-soft); margin-bottom: 4px; }
+.apply-origin-meta b { color: var(--ink); }
+.apply-origin-content { font-size: 12.5px; white-space: pre-wrap; }
+.apply-mode-label { font-size: 12.5px; font-weight: 700; padding: 7px 10px; border-radius: 8px; margin-bottom: 12px; }
+.apply-mode-label.mode-update { background: var(--sam-blue-tint); color: var(--sam-blue-dark); }
+.apply-mode-label.mode-add { background: #E7F5EC; color: #157347; }
+.field-label { display: block; font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
+
+@media (max-width: 720px) {
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+  .side-user { display: none; }
+  .side-btn { width: auto; flex: 1; justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <div class="login-title">🛠️ 삼성창원병원 간호 임상지원챗봇 (관리자용)</div>
+    <div class="login-sub">개발자 및 허가된 관리자만 접근할 수 있어요</div>
+    <input type="text" id="login-id" placeholder="관리자 아이디" autocomplete="username" />
+    <input type="password" id="login-pw" placeholder="비밀번호" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" />
+    <button onclick="doLogin()">로그인</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<div id="app-root" style="display:none;">
+<div class="topbar">
+  <div class="brand">삼성창원병원 · 간호부</div>
+  <h1>🛠️ 삼성창원병원 간호 임상지원챗봇 (관리자용)</h1>
+</div>
+<div class="container">
+<div class="layout">
+
+  <div class="sidebar">
+    <div class="side-user">
+      👤 <b id="user-name"></b>
+      <span id="user-role"></span>
+      <div class="links">
+        <a href="삼성창원병원_간호_임상지원챗봇.html">💬 챗봇 화면으로</a>
+        <button onclick="doLogout()">로그아웃</button>
+      </div>
+    </div>
+    <button class="side-btn active" data-tab="stats" onclick="switchTab('stats', this)"><span>📊 현황판</span></button>
+    <button class="side-btn" data-tab="users" onclick="switchTab('users', this)"><span>👥 계정 관리</span></button>
+    <button class="side-btn" data-tab="data" onclick="switchTab('data', this)"><span>🗂️ 데이터 관리</span></button>
+    <button class="side-btn" data-tab="feedback" onclick="switchTab('feedback', this)"><span>💡 피드백 검토</span><span class="side-badge" id="side-feedback-badge" style="display:none;"></span></button>
+    <button class="side-btn" data-tab="logs" id="side-logs-btn" data-tab="logs" onclick="switchTab('logs', this)"><span>🔍 접속·검색 로그</span></button>
+  </div>
+
+  <div class="content">
+
+    <div class="panel tab-panel active" id="tab-stats">
+      <h2 class="sec-title">📊 현황판</h2>
+      <div class="stats-row" id="stats-row"></div>
+      <div id="suspicious-banner"></div>
+    </div>
+
+    <div class="panel tab-panel" id="tab-users">
+      <h2 class="sec-title">👥 계정 관리 <span class="hint">— 직책과 관계없이 모든 일반 직원은 동일한 챗봇 권한을 가져요. 관리자 권한만 별도로 부여합니다.</span></h2>
+      <table>
+        <thead><tr><th>아이디</th><th>이름</th><th>부서/병동</th><th>직책</th><th>관리자</th><th>로그권한</th><th>마지막 로그인</th><th>비밀번호</th><th>삭제</th></tr></thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+      <div class="add-user-form">
+        <input type="text" id="nu-id" placeholder="아이디" style="width:100px;" />
+        <input type="text" id="nu-name" placeholder="이름" style="width:90px;" />
+        <input type="text" id="nu-dept" placeholder="부서/병동" style="width:100px;" />
+        <select id="nu-role">
+          <option>일반간호사</option><option>파트장</option><option>팀장</option><option>간호본부장</option>
+        </select>
+        <input type="password" id="nu-pw" placeholder="초기 비밀번호" style="width:110px;" />
+        <label class="chk"><input type="checkbox" id="nu-admin" /> 관리자 권한</label>
+        <label class="chk"><input type="checkbox" id="nu-logs" /> 로그 열람 권한</label>
+        <button class="btn-mini" onclick="createUser()">+ 계정 추가</button>
+      </div>
+      <div class="msg-line" id="user-msg"></div>
+    </div>
+
+    <div class="panel tab-panel" id="tab-data">
+      <h2 class="sec-title">🗂️ 데이터 관리 <span class="hint">— 챗봇이 답하는 자료를 번호 기준으로 직접 수정·추가·삭제합니다(이름이 조금 달라도 안전해요).</span></h2>
+      <div style="margin-bottom:12px;">
+        <button class="btn-mini" onclick="openDataModal(null)">+ 새 항목 추가</button>
+      </div>
+      <table>
+        <thead><tr><th>번호</th><th>검사명</th><th>목적</th><th></th></tr></thead>
+        <tbody id="data-tbody"></tbody>
+      </table>
+      <div class="empty" id="data-empty" style="display:none;">데이터가 없습니다.</div>
+    </div>
+
+    <div class="panel tab-panel" id="tab-feedback">
+      <h2 class="sec-title">💡 수정·추가 요청 / 피드백 검토 <span class="hint">— "처리하기"를 누르면 데이터를 바로 고치면서 반영완료 처리까지 한 번에 됩니다.</span></h2>
+      <table>
+        <thead><tr><th>제출일시</th><th>제출자</th><th>구분</th><th>관련항목</th><th>내용</th><th>상태</th><th>관리자 메모</th><th></th></tr></thead>
+        <tbody id="feedback-tbody"></tbody>
+      </table>
+      <div class="empty" id="feedback-empty" style="display:none;">아직 접수된 요청이 없습니다.</div>
+    </div>
+
+    <div class="panel tab-panel" id="tab-logs">
+      <h2 class="sec-title">🔍 접속·검색 로그 <span class="hint">— 누가 언제 로그인하고 무엇을 물어봤는지(최근 300건). 환자정보 차단 시도는 내용 없이 표시돼요.</span></h2>
+      <div class="log-filter">
+        <input type="text" id="log-q" placeholder="이름/직책 검색" style="width:140px;" onkeydown="if(event.key==='Enter')loadLogs()" />
+        <select id="log-type" onchange="loadLogs()">
+          <option value="">전체 종류</option>
+          <option value="로그인">로그인</option>
+          <option value="로그인실패">로그인실패</option>
+          <option value="질문">질문</option>
+          <option value="즉시조회">즉시조회</option>
+          <option value="차단">차단</option>
+        </select>
+        <input type="date" id="log-from" />
+        <span style="font-size:12px;color:var(--ink-soft);">~</span>
+        <input type="date" id="log-to" />
+        <button class="btn-mini ghost" onclick="loadLogs()">검색</button>
+        <button class="btn-mini ghost" onclick="resetLogFilter()">초기화</button>
+        <button class="btn-mini" onclick="exportLogs()">⬇ 엑셀로 내보내기</button>
+      </div>
+      <table>
+        <thead><tr><th>시간</th><th>사용자</th><th>종류</th><th>내용</th></tr></thead>
+        <tbody id="logs-tbody"></tbody>
+      </table>
+      <div class="empty" id="logs-empty" style="display:none;">아직 기록이 없습니다.</div>
+    </div>
+
+  </div>
+</div>
+</div>
+</div>
+
+<div id="apply-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card" style="max-width:480px; max-height:88vh; overflow-y:auto;">
+    <div class="modal-title">✅ 요청 반영 처리</div>
+
+    <div class="apply-origin-box">
+      <div class="apply-origin-title">📩 직원이 보낸 원본 요청</div>
+      <div id="apply-origin-meta" class="apply-origin-meta"></div>
+      <div id="apply-origin-content" class="apply-origin-content"></div>
+    </div>
+
+    <div id="apply-mode-label" class="apply-mode-label"></div>
+
+    <label class="field-label">검사명</label>
+    <input type="text" id="ap-name" placeholder="예: EGD(위내시경)" />
+    <label class="field-label">목적</label>
+    <input type="text" id="ap-purpose" placeholder="이 검사·처치를 왜 하는지" />
+    <label class="field-label">검사 전 간호</label>
+    <textarea id="ap-before" rows="2" placeholder="검사·시술 전에 해야 할 것"></textarea>
+    <label class="field-label">검사 후 간호</label>
+    <textarea id="ap-after" rows="2" placeholder="검사·시술 후에 해야 할 것"></textarea>
+    <label class="field-label">주의사항</label>
+    <textarea id="ap-caution" rows="2" placeholder="즉시 보고해야 할 이상 징후 등"></textarea>
+    <label class="field-label">금식시간</label>
+    <input type="text" id="ap-fasting" placeholder="예: 8시간 / 없음" />
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeApplyModal()">취소</button>
+      <button class="btn-submit" onclick="saveApply()">저장하고 반영완료 처리</button>
+    </div>
+    <div id="apply-result" class="msg-line"></div>
+  </div>
+</div>
+
+<div id="pending-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-title">🔔 대기중인 요청이 있어요</div>
+    <div id="pending-msg" style="font-size:13px; color:var(--ink-soft); margin-bottom:14px;"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closePendingModal()">나중에</button>
+      <button class="btn-submit" onclick="goToFeedbackTab()">바로가기</button>
+    </div>
+  </div>
+</div>
+
+<div id="data-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card" style="max-width:480px; max-height:88vh; overflow-y:auto;">
+    <div class="modal-title" id="data-modal-title">🗂️ 항목 수정</div>
+
+    <label class="field-label">번호</label>
+    <input type="text" id="dm-number" disabled />
+    <label class="field-label">검사명</label>
+    <input type="text" id="dm-name" placeholder="예: EGD(위내시경)" />
+    <label class="field-label">목적</label>
+    <input type="text" id="dm-purpose" placeholder="이 검사·처치를 왜 하는지" />
+    <label class="field-label">검사 전 간호</label>
+    <textarea id="dm-before" rows="2" placeholder="검사·시술 전에 해야 할 것"></textarea>
+    <label class="field-label">검사 후 간호</label>
+    <textarea id="dm-after" rows="2" placeholder="검사·시술 후에 해야 할 것"></textarea>
+    <label class="field-label">주의사항</label>
+    <textarea id="dm-caution" rows="2" placeholder="즉시 보고해야 할 이상 징후 등"></textarea>
+    <label class="field-label">금식시간</label>
+    <input type="text" id="dm-fasting" placeholder="예: 8시간 / 없음" />
+
+    <div class="modal-actions" style="justify-content: space-between;">
+      <button class="btn-mini danger" id="dm-delete-btn" onclick="deleteDataItem()">삭제</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-cancel" onclick="closeDataModal()">취소</button>
+        <button class="btn-submit" onclick="saveDataItem()">저장</button>
+      </div>
+    </div>
+    <div id="data-modal-result" class="msg-line"></div>
+  </div>
+</div>
+
+<script>
+const BE = "http://127.0.0.1:8000";
+let AUTH_TOKEN = localStorage.getItem("admin_auth_token") || null;
+let CURRENT_USER = null;
+const STAFF_ROLES = ["간호본부장", "팀장", "파트장", "일반간호사"];
+const FEEDBACK_STATUSES = ["대기", "확인함", "반영완료", "반려"];
+
+async function authFetch(url, options = {}) {
+  const headers = Object.assign({}, options.headers, { "Authorization": "Bearer " + AUTH_TOKEN });
+  const resp = await fetch(url, Object.assign({}, options, { headers }));
+  if (resp.status === 401) {
+    showLoginScreen("로그인이 만료되었습니다. 다시 로그인해주세요.");
+    throw new Error("unauthorized");
+  }
+  return resp;
+}
+
+function showLoginScreen(message) {
+  AUTH_TOKEN = null;
+  CURRENT_USER = null;
+  localStorage.removeItem("admin_auth_token");
+  document.getElementById("app-root").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("login-error").textContent = message || "";
+}
+
+function showApp() {
+  document.getElementById("login-screen").style.display = "none";
+  document.getElementById("app-root").style.display = "block";
+  document.getElementById("user-name").textContent = CURRENT_USER.name;
+  document.getElementById("user-role").textContent = "(" + CURRENT_USER.role + ")";
+  document.getElementById("side-logs-btn").style.display = CURRENT_USER.can_view_logs ? "flex" : "none";
+  loadStats();
+  loadUsers();
+  loadDataTab();
+  loadFeedback();
+  if (CURRENT_USER.can_view_logs) loadLogs();
+  checkPendingFeedback();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  document.querySelectorAll(".side-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function goToFeedbackTab() {
+  closePendingModal();
+  switchTab("feedback", document.querySelector('.side-btn[data-tab="feedback"]'));
+}
+
+async function checkPendingFeedback() {
+  try {
+    const r = await authFetch(BE + "/api/admin/feedback");
+    const items = await r.json();
+    const pending = items.filter(f => f.status === "대기");
+    const badge = document.getElementById("side-feedback-badge");
+    if (pending.length > 0) {
+      badge.textContent = pending.length;
+      badge.style.display = "inline-block";
+      document.getElementById("pending-msg").textContent = `현재 대기중인 요청이 ${pending.length}건 있어요. 확인해주세요.`;
+      document.getElementById("pending-modal").style.display = "flex";
+    } else {
+      badge.style.display = "none";
+    }
+  } catch {}
+}
+
+function closePendingModal() {
+  document.getElementById("pending-modal").style.display = "none";
+}
+
+async function loadLogs() {
+  const tbody = document.getElementById("logs-tbody");
+  const emptyEl = document.getElementById("logs-empty");
+  const q = document.getElementById("log-q").value.trim();
+  const type = document.getElementById("log-type").value;
+  const from = document.getElementById("log-from").value;
+  const to = document.getElementById("log-to").value;
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (type) params.set("type", type);
+  if (from) params.set("date_from", from);
+  if (to) params.set("date_to", to);
+  try {
+    const r = await authFetch(`${BE}/api/admin/logs?${params.toString()}`);
+    const logs = await r.json();
+    emptyEl.style.display = logs.length ? "none" : "block";
+    tbody.innerHTML = logs.map(e => `
+      <tr>
+        <td>${(e.at || "").replace("T", " ")}</td>
+        <td>${e.user_name}<br><span class="target-tag">${e.role}</span></td>
+        <td><span class="log-type ${e.type}">${e.type}</span></td>
+        <td style="max-width:320px; white-space:pre-wrap;">${e.detail || "-"}</td>
+      </tr>
+    `).join("");
+  } catch {}
+}
+
+function resetLogFilter() {
+  document.getElementById("log-q").value = "";
+  document.getElementById("log-type").value = "";
+  document.getElementById("log-from").value = "";
+  document.getElementById("log-to").value = "";
+  loadLogs();
+}
+
+async function exportLogs() {
+  try {
+    const r = await authFetch(BE + "/api/admin/logs/export");
+    if (!r.ok) { alert("내보내기 실패"); return; }
+    const blob = await r.blob();
+    const disposition = r.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename\*=UTF-8''(.+)$/);
+    const filename = match ? decodeURIComponent(match[1]) : "접속검색로그.xlsx";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch {}
+}
+
+async function doLogin() {
+  const id = document.getElementById("login-id").value.trim();
+  const pw = document.getElementById("login-pw").value;
+  const errEl = document.getElementById("login-error");
+  if (!id || !pw) { errEl.textContent = "아이디와 비밀번호를 입력해주세요."; return; }
+  try {
+    const r = await fetch(BE + "/api/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, password: pw })
+    });
+    const d = await r.json();
+    if (!r.ok) { errEl.textContent = d.error || "로그인에 실패했습니다."; return; }
+    if (!d.user.is_admin) { errEl.textContent = "관리자 계정이 아닙니다. 이 페이지는 관리자만 접근할 수 있어요."; return; }
+    AUTH_TOKEN = d.token;
+    CURRENT_USER = d.user;
+    localStorage.setItem("admin_auth_token", AUTH_TOKEN);
+    errEl.textContent = "";
+    showApp();
+  } catch {
+    errEl.textContent = "서버에 연결할 수 없습니다. 백엔드가 실행 중인지 확인하세요.";
+  }
+}
+
+async function doLogout() {
+  try { await authFetch(BE + "/api/auth/logout", { method: "POST" }); } catch {}
+  showLoginScreen("");
+}
+
+async function initAuth() {
+  if (!AUTH_TOKEN) { showLoginScreen(""); return; }
+  try {
+    const r = await fetch(BE + "/api/auth/me", { headers: { "Authorization": "Bearer " + AUTH_TOKEN } });
+    if (!r.ok) { showLoginScreen(""); return; }
+    const user = await r.json();
+    if (!user.is_admin) { showLoginScreen("관리자 계정이 아닙니다."); return; }
+    CURRENT_USER = user;
+    showApp();
+  } catch {
+    showLoginScreen("");
+  }
+}
+
+async function loadStats() {
+  const el = document.getElementById("stats-row");
+  try {
+    const r = await authFetch(BE + "/api/admin/stats");
+    const s = await r.json();
+    const cards = [
+      [s.total_users, "전체 계정"],
+      [s.total_admins, "관리자 수"],
+      [s.total_data_items, "챗봇 데이터 항목"],
+      [s.feedback_total, "누적 요청/피드백"],
+      [s.feedback_by_status["대기"] || 0, "대기중인 요청"],
+      [s.logs_today || 0, "오늘 접속·검색"],
+    ];
+    el.innerHTML = cards.map(([num, label]) => `<div class="stat-card"><div class="num">${num}</div><div class="label">${label}</div></div>`).join("");
+
+    const banner = document.getElementById("suspicious-banner");
+    if (s.suspicious_accounts && s.suspicious_accounts.length > 0) {
+      banner.innerHTML = `<div class="warn-banner">⚠ 로그인 실패가 반복된 계정이 있어요: ${s.suspicious_accounts.map(a => `${a.user_name}(${a.user_id}) ${a.fail_count}회`).join(", ")} — 계정 탈취 시도일 수 있으니 확인해주세요.</div>`;
+    } else {
+      banner.innerHTML = "";
+    }
+  } catch {}
+}
+
+async function loadUsers() {
+  const tbody = document.getElementById("users-tbody");
+  try {
+    const r = await authFetch(BE + "/api/admin/users");
+    const users = await r.json();
+    tbody.innerHTML = users.map(u => `
+      <tr class="${u.is_admin ? 'admin-row' : ''}">
+        <td>${u.id}</td>
+        <td>${u.name}</td>
+        <td><input class="inline" type="text" value="${(u.department || "").replace(/"/g, '&quot;')}" placeholder="-" onblur="updateUser('${u.id}', {department: this.value})" style="width:80px;" /></td>
+        <td>
+          <select onchange="updateUser('${u.id}', {role: this.value})" ${!STAFF_ROLES.includes(u.role) ? 'disabled' : ''}>
+            ${STAFF_ROLES.map(r => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join("")}
+            ${!STAFF_ROLES.includes(u.role) ? `<option selected>${u.role}</option>` : ''}
+          </select>
+        </td>
+        <td><input type="checkbox" ${u.is_admin ? 'checked' : ''} onchange="updateUser('${u.id}', {is_admin: this.checked})" /></td>
+        <td><input type="checkbox" ${u.can_view_logs ? 'checked' : ''} onchange="updateUser('${u.id}', {can_view_logs: this.checked})" /></td>
+        <td>${u.last_login ? u.last_login.replace("T", " ") : "-"} ${u.inactive ? '<span class="badge-inactive">비활성(60일+)</span>' : ''}</td>
+        <td><button class="btn-mini ghost" onclick="resetPassword('${u.id}')">초기화</button></td>
+        <td><button class="btn-mini danger" onclick="deleteUser('${u.id}')">삭제</button></td>
+      </tr>
+    `).join("");
+  } catch {}
+}
+
+async function updateUser(id, patch) {
+  await authFetch(`${BE}/api/admin/users/${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch)
+  });
+  loadUsers();
+  loadStats();
+}
+
+async function resetPassword(id) {
+  const pw = prompt(`'${id}' 계정의 새 비밀번호를 입력하세요.`);
+  if (!pw) return;
+  await authFetch(`${BE}/api/admin/users/${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw })
+  });
+  alert("비밀번호를 변경했습니다.");
+}
+
+async function deleteUser(id) {
+  if (!confirm(`'${id}' 계정을 정말 삭제할까요?`)) return;
+  const r = await authFetch(`${BE}/api/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const d = await r.json();
+  if (!r.ok) { alert(d.error || "삭제 실패"); return; }
+  loadUsers();
+  loadStats();
+}
+
+async function createUser() {
+  const id = document.getElementById("nu-id").value.trim();
+  const name = document.getElementById("nu-name").value.trim();
+  const department = document.getElementById("nu-dept").value.trim();
+  const role = document.getElementById("nu-role").value;
+  const password = document.getElementById("nu-pw").value;
+  const is_admin = document.getElementById("nu-admin").checked;
+  const can_view_logs = document.getElementById("nu-logs").checked;
+  const msgEl = document.getElementById("user-msg");
+
+  try {
+    const r = await authFetch(BE + "/api/admin/users", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name, department, role, password, is_admin, can_view_logs })
+    });
+    const d = await r.json();
+    if (!r.ok) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = d.error; return; }
+    msgEl.style.color = "#157347";
+    msgEl.textContent = `'${name}'(${id}) 계정을 추가했습니다.`;
+    document.getElementById("nu-id").value = "";
+    document.getElementById("nu-name").value = "";
+    document.getElementById("nu-dept").value = "";
+    document.getElementById("nu-pw").value = "";
+    document.getElementById("nu-admin").checked = false;
+    document.getElementById("nu-logs").checked = false;
+    loadUsers();
+    loadStats();
+  } catch {}
+}
+
+let FEEDBACK_ITEMS = [];
+
+async function loadFeedback() {
+  const tbody = document.getElementById("feedback-tbody");
+  const emptyEl = document.getElementById("feedback-empty");
+  try {
+    const r = await authFetch(BE + "/api/admin/feedback");
+    const items = await r.json();
+    FEEDBACK_ITEMS = items;
+    emptyEl.style.display = items.length ? "none" : "block";
+    tbody.innerHTML = items.map(f => `
+      <tr>
+        <td>${(f.submitted_at || "").replace("T", " ")}</td>
+        <td>${f.submitted_by_name}<br><span class="target-tag">${f.submitted_by_role}</span></td>
+        <td>${f.category}</td>
+        <td>${f.target || "-"}</td>
+        <td style="max-width:220px; white-space:pre-wrap;">${f.content}</td>
+        <td>
+          <select class="status-${f.status}" onchange="updateFeedback('${f.id}', {status: this.value})">
+            ${FEEDBACK_STATUSES.map(s => `<option ${s === f.status ? 'selected' : ''}>${s}</option>`).join("")}
+          </select>
+        </td>
+        <td><input class="inline" type="text" value="${(f.admin_note || "").replace(/"/g, '&quot;')}" onblur="updateFeedback('${f.id}', {admin_note: this.value})" style="width:120px;" /></td>
+        <td style="white-space:nowrap;">
+          <button class="btn-mini" onclick="openApplyModalById('${f.id}')">처리하기</button>
+          <button class="btn-mini ghost" onclick="loadFeedback()">↻</button>
+        </td>
+      </tr>
+    `).join("");
+  } catch {}
+}
+
+async function updateFeedback(id, patch) {
+  await authFetch(`${BE}/api/admin/feedback/${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch)
+  });
+  loadStats();
+  checkPendingFeedback();
+}
+
+// ===================== 데이터 관리(번호 기준 직접 수정/추가/삭제) =====================
+let DATA_ITEMS = [];
+
+async function loadDataTab() {
+  const tbody = document.getElementById("data-tbody");
+  const emptyEl = document.getElementById("data-empty");
+  try {
+    const r = await authFetch(BE + "/api/admin/data");
+    const items = await r.json();
+    DATA_ITEMS = items;
+    emptyEl.style.display = items.length ? "none" : "block";
+    tbody.innerHTML = items.map(it => `
+      <tr>
+        <td>${it.번호}</td>
+        <td>${it.검사명}</td>
+        <td style="max-width:280px; white-space:pre-wrap;">${it.목적 || "-"}</td>
+        <td><button class="btn-mini ghost" onclick="openDataModal('${it.번호}')">수정</button></td>
+      </tr>
+    `).join("");
+  } catch {}
+}
+
+function openDataModal(number) {
+  document.getElementById("data-modal-result").textContent = "";
+  const item = number != null ? DATA_ITEMS.find(x => String(x.번호) === String(number)) : null;
+
+  document.getElementById("data-modal-title").textContent = item ? "🗂️ 항목 수정" : "🗂️ 새 항목 추가";
+  document.getElementById("dm-number").value = item ? item.번호 : "(저장하면 자동으로 번호가 매겨져요)";
+  document.getElementById("dm-name").value = item ? item.검사명 : "";
+  document.getElementById("dm-purpose").value = item ? item.목적 : "";
+  document.getElementById("dm-before").value = item ? item.검사전간호 : "";
+  document.getElementById("dm-after").value = item ? item.검사후간호 : "";
+  document.getElementById("dm-caution").value = item ? item.주의사항 : "";
+  document.getElementById("dm-fasting").value = item ? item.금식시간 : "";
+  document.getElementById("dm-delete-btn").style.display = item ? "inline-block" : "none";
+
+  dataModalState.number = item ? item.번호 : null;
+  document.getElementById("data-modal").style.display = "flex";
+}
+
+function closeDataModal() {
+  document.getElementById("data-modal").style.display = "none";
+}
+
+const dataModalState = { number: null };
+
+async function saveDataItem() {
+  const row = {
+    검사명: document.getElementById("dm-name").value.trim(),
+    목적: document.getElementById("dm-purpose").value.trim(),
+    검사전간호: document.getElementById("dm-before").value.trim(),
+    검사후간호: document.getElementById("dm-after").value.trim(),
+    주의사항: document.getElementById("dm-caution").value.trim(),
+    금식시간: document.getElementById("dm-fasting").value.trim(),
+  };
+  const resultEl = document.getElementById("data-modal-result");
+  if (!row.검사명) { resultEl.style.color = "var(--sam-red)"; resultEl.textContent = "검사명을 입력해주세요."; return; }
+
+  try {
+    const isNew = dataModalState.number == null;
+    const url = isNew ? `${BE}/api/admin/data` : `${BE}/api/admin/data/${encodeURIComponent(dataModalState.number)}`;
+    const r = await authFetch(url, {
+      method: isNew ? "POST" : "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row)
+    });
+    const d = await r.json();
+    if (!r.ok) { resultEl.style.color = "var(--sam-red)"; resultEl.textContent = d.error || "저장 실패"; return; }
+    resultEl.style.color = "#157347";
+    resultEl.textContent = "챗봇에 바로 반영됐어요!";
+    setTimeout(() => { closeDataModal(); loadDataTab(); loadStats(); }, 800);
+  } catch {}
+}
+
+async function deleteDataItem() {
+  if (dataModalState.number == null) return;
+  if (!confirm(`${dataModalState.number}번 항목을 정말 삭제할까요? 챗봇에서 바로 사라져요.`)) return;
+  try {
+    const r = await authFetch(`${BE}/api/admin/data/${encodeURIComponent(dataModalState.number)}`, { method: "DELETE" });
+    const d = await r.json();
+    if (!r.ok) { alert(d.error || "삭제 실패"); return; }
+    closeDataModal();
+    loadDataTab();
+    loadStats();
+  } catch {}
+}
+
+// ===================== 요청 반영 처리(피드백 → 실제 데이터 수정/추가) =====================
+let applyState = { feedbackId: null, action: "update" };
+
+async function openApplyModalById(id) {
+  const f = FEEDBACK_ITEMS.find(x => x.id === id);
+  if (!f) return;
+  applyState.feedbackId = id;
+  document.getElementById("apply-result").textContent = "";
+
+  // 원본 요청 내용을 위에 그대로 보여줘서, 뭘 요청했는지 다시 안 찾아도 되게 한다.
+  document.getElementById("apply-origin-meta").innerHTML =
+    `<b>${f.submitted_by_name}</b>(${f.submitted_by_role}) · ${f.category}${f.target ? " · 관련항목: " + f.target : ""}`;
+  document.getElementById("apply-origin-content").textContent = f.content;
+
+  let existing = null;
+  if (f.target) {
+    try {
+      const r = await authFetch(`${BE}/api/admin/item?name=${encodeURIComponent(f.target)}`);
+      if (r.ok) existing = await r.json();
+    } catch {}
+  }
+  applyState.action = existing ? "update" : "add";
+  const modeEl = document.getElementById("apply-mode-label");
+  modeEl.className = "apply-mode-label " + (existing ? "mode-update" : "mode-add");
+  modeEl.textContent = existing
+    ? `✏️ 기존 항목 "${f.target}" 수정 모드 — 아래에 현재 값을 미리 채워뒀어요. 고칠 부분만 바꾸세요.`
+    : "🆕 새 항목 추가 모드 — 아직 챗봇에 없는 내용이에요. 검사명을 정확히 입력하고 내용을 채워주세요.";
+
+  document.getElementById("ap-name").value = existing ? existing.검사명 : (f.target || "");
+  document.getElementById("ap-purpose").value = existing ? existing.목적 : "";
+  document.getElementById("ap-before").value = existing ? existing.검사전간호 : "";
+  document.getElementById("ap-after").value = existing ? existing.검사후간호 : "";
+  document.getElementById("ap-caution").value = existing ? existing.주의사항 : "";
+  document.getElementById("ap-fasting").value = existing ? existing.금식시간 : "";
+  document.getElementById("apply-modal").style.display = "flex";
+}
+
+function closeApplyModal() {
+  document.getElementById("apply-modal").style.display = "none";
+}
+
+async function saveApply() {
+  const row = {
+    검사명: document.getElementById("ap-name").value.trim(),
+    목적: document.getElementById("ap-purpose").value.trim(),
+    검사전간호: document.getElementById("ap-before").value.trim(),
+    검사후간호: document.getElementById("ap-after").value.trim(),
+    주의사항: document.getElementById("ap-caution").value.trim(),
+    금식시간: document.getElementById("ap-fasting").value.trim(),
+  };
+  const resultEl = document.getElementById("apply-result");
+  if (!row.검사명) {
+    resultEl.style.color = "var(--sam-red)";
+    resultEl.textContent = "검사명을 입력해주세요.";
+    return;
+  }
+  try {
+    const r = await authFetch(`${BE}/api/admin/feedback/${applyState.feedbackId}/apply`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: applyState.action, row })
+    });
+    const d = await r.json();
+    if (!r.ok) { resultEl.style.color = "var(--sam-red)"; resultEl.textContent = d.error || "처리 실패"; return; }
+    resultEl.style.color = "#157347";
+    resultEl.textContent = "챗봇에 바로 반영됐어요!";
+    setTimeout(() => { closeApplyModal(); loadFeedback(); loadStats(); checkPendingFeedback(); }, 1000);
+  } catch {}
+}
+
+initAuth();
+</script>
+</body>
+</html>

@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>삼성창원병원 간호 임상지원챗봇</title>
+<style>
+:root {
+  --sam-blue: #1428A0;
+  --sam-blue-dark: #0B1B63;
+  --sam-blue-tint: #EEF1FC;
+  --sam-red: #C81414;
+  --sam-red-tint: #FCEEEE;
+  --ink: #1B1D28;
+  --ink-soft: #6B6F80;
+  --line: #E4E6EF;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, 'Segoe UI', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  background: #EEF0F5;
+  color: var(--ink);
+}
+.warning {
+  background: var(--sam-red-tint);
+  color: var(--sam-red);
+  text-align: center;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1px solid #F5D5D5;
+  letter-spacing: 0.2px;
+}
+.topbar {
+  background: linear-gradient(135deg, var(--sam-blue), var(--sam-blue-dark));
+  color: white;
+  padding: 22px 16px 26px;
+  text-align: center;
+}
+.topbar .brand { font-size: 12px; letter-spacing: 2px; opacity: 0.75; font-weight: 600; text-transform: uppercase; }
+.topbar h1 { font-size: 21px; font-weight: 700; margin-top: 4px; letter-spacing: -0.2px; }
+.container { max-width: 760px; margin: -16px auto 24px; padding: 0 16px; }
+.panel {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(20, 40, 160, 0.10);
+  padding: 20px;
+}
+.status { text-align: center; margin-bottom: 14px; font-size: 12.5px; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: #bbb; display: inline-block; }
+.status.ok .dot { background: #16A34A; }
+.status.down .dot { background: var(--sam-red); }
+.section-label { font-size: 12.5px; font-weight: 700; color: var(--ink); margin: 2px 0 8px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.section-label .hint { font-size: 11px; font-weight: 500; color: var(--ink-soft); }
+.lookup-names { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.lookup-name-btn {
+  background: white;
+  color: var(--sam-blue);
+  border: 1.5px solid var(--sam-blue-tint);
+  padding: 6px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+.lookup-name-btn:hover { background: var(--sam-blue-tint); }
+.lookup-name-btn.active { background: var(--sam-blue); color: white; border-color: var(--sam-blue); }
+.lookup-detail {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--sam-blue-tint);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+}
+.lookup-detail.open { display: flex; }
+.lookup-detail-title { font-size: 12.5px; font-weight: 700; color: var(--sam-blue-dark); }
+.lookup-field {
+  background: white;
+  color: var(--sam-blue-dark);
+  border: 1px solid var(--sam-blue-tint);
+  padding: 5px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.lookup-field:hover { background: var(--sam-blue); color: white; border-color: var(--sam-blue); }
+.msg.bot .badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sam-blue);
+  background: var(--sam-blue-tint);
+  padding: 2px 7px;
+  border-radius: 8px;
+  margin-bottom: 5px;
+}
+#chat {
+  background: #F7F8FC;
+  border-radius: 12px;
+  padding: 16px;
+  min-height: 380px;
+  max-height: 480px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+}
+.msg { margin-bottom: 16px; }
+.msg.user { text-align: right; }
+.msg.user span {
+  background: var(--sam-blue);
+  color: white;
+  padding: 10px 15px;
+  border-radius: 16px 16px 4px 16px;
+  display: inline-block;
+  max-width: 80%;
+  font-size: 14px;
+}
+.msg.bot > span {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 11px 15px;
+  border-radius: 16px 16px 16px 4px;
+  display: inline-block;
+  max-width: 80%;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.msg.blocked span {
+  background: var(--sam-red-tint);
+  color: var(--sam-red);
+  padding: 10px 15px;
+  border-radius: 16px;
+  display: inline-block;
+  max-width: 80%;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.source { font-size: 11px; color: var(--ink-soft); margin-top: 6px; padding-left: 2px; }
+.answer-group { margin-bottom: 14px; padding-bottom: 14px; }
+.answer-group:not(:last-child) { border-bottom: 1px dashed var(--line); }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; max-width: 88%; }
+.card {
+  background: white;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sam-blue);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  box-shadow: 0 2px 6px rgba(20, 40, 160, 0.05);
+}
+.card.warning-card { border-left-color: var(--sam-red); }
+.card h4 { color: var(--sam-blue); margin-bottom: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.2px; }
+.card.warning-card h4 { color: var(--sam-red); }
+.input-area { display: flex; gap: 8px; }
+#question {
+  flex: 1;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-family: inherit;
+  background: #FBFBFD;
+  transition: border-color 0.15s;
+}
+#question:focus { outline: none; border-color: var(--sam-blue); background: white; }
+button#send {
+  background: var(--sam-blue);
+  color: white;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+button#send:hover { background: var(--sam-blue-dark); }
+@media (max-width: 480px) {
+  .cards { grid-template-columns: 1fr; }
+}
+
+/* ---- 로그인 화면 ---- */
+.login-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.login-card {
+  background: white; border-radius: 16px; box-shadow: 0 8px 28px rgba(20,40,160,0.12);
+  padding: 28px 24px; width: 100%; max-width: 340px;
+}
+.login-title { font-size: 18px; font-weight: 700; color: var(--sam-blue); text-align: center; }
+.login-sub { font-size: 12.5px; color: var(--ink-soft); text-align: center; margin: 6px 0 18px; }
+.login-card input {
+  width: 100%; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 9px;
+  font-size: 14px; margin-bottom: 10px; font-family: inherit;
+}
+.login-card input:focus { outline: none; border-color: var(--sam-blue); }
+.login-card button {
+  width: 100%; background: var(--sam-blue); color: white; border: none; padding: 11px;
+  border-radius: 9px; font-size: 14.5px; font-weight: 600; cursor: pointer; margin-top: 4px;
+}
+.login-card button:hover { background: var(--sam-blue-dark); }
+.login-error { color: var(--sam-red); font-size: 12.5px; margin-top: 10px; text-align: center; min-height: 16px; }
+.login-hint { font-size: 11px; color: var(--ink-soft); text-align: center; margin-top: 14px; line-height: 1.5; }
+
+/* ---- 로그인 후 사용자 바 ---- */
+.user-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; color: var(--ink-soft); margin-bottom: 14px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.user-bar .who b { color: var(--ink); }
+.user-bar .actions { display: flex; gap: 8px; }
+.user-bar button {
+  background: white; border: 1px solid var(--line); color: var(--sam-blue);
+  padding: 5px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.user-bar button:hover { background: var(--sam-blue-tint); }
+
+/* ---- 피드백 모달 ---- */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(20,20,30,0.45);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+}
+.modal-card { background: white; border-radius: 14px; padding: 20px; width: 100%; max-width: 380px; }
+.modal-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.modal-card select, .modal-card input, .modal-card textarea {
+  width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 9px;
+  font-size: 13.5px; margin-bottom: 10px; font-family: inherit; resize: vertical;
+}
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions button { padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
+.modal-actions .btn-cancel { background: var(--line); color: var(--ink); }
+.modal-actions .btn-submit { background: var(--sam-blue); color: white; }
+#fb-result { font-size: 12.5px; margin-top: 8px; text-align: center; }
+
+/* ---- 마이페이지 ---- */
+.mp-section-title {
+  font-size: 12.5px; font-weight: 700; color: var(--ink); margin: 14px 0 8px;
+  padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.mp-section-title:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+.mp-btn {
+  background: var(--sam-blue); color: white; border: none; padding: 8px 14px;
+  border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-top: 2px;
+}
+.mp-btn:hover { background: var(--sam-blue-dark); }
+.mp-msg { font-size: 11.5px; margin-top: 6px; min-height: 14px; }
+.mp-req-item {
+  font-size: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line);
+}
+.mp-req-item .top { display: flex; justify-content: space-between; gap: 8px; }
+.mp-req-item .content { color: var(--ink-soft); margin: 3px 0; white-space: pre-wrap; }
+.mp-status { font-weight: 700; font-size: 11.5px; }
+.mp-status.대기 { color: #B45309; }
+.mp-status.확인함 { color: #1D4ED8; }
+.mp-status.반영완료 { color: #157347; }
+.mp-status.반려 { color: var(--sam-red); }
+.mp-empty { font-size: 12px; color: var(--ink-soft); padding: 8px 0; }
+</style>
+</head>
+<body>
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <div class="login-title">삼성창원병원 간호 임상지원챗봇</div>
+    <div class="login-sub">직원 계정으로 로그인해주세요</div>
+    <input type="text" id="login-id" placeholder="아이디" autocomplete="username" />
+    <input type="password" id="login-pw" placeholder="비밀번호" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" />
+    <button onclick="doLogin()">로그인</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-hint">계정이 없으신가요? 부서 관리자에게 계정 발급을 요청해주세요.</div>
+  </div>
+</div>
+
+<div id="app-root" style="display:none;">
+<div class="warning">⚠ 대외비 자료·환자 식별정보 입력 금지 (더미 전용)</div>
+<div class="topbar">
+  <div class="brand">삼성창원병원 · 간호부</div>
+  <h1>삼성창원병원 간호 임상지원챗봇</h1>
+</div>
+<div class="container">
+<div class="panel">
+<div class="user-bar">
+  <div class="who">👤 <b id="user-name"></b> <span id="user-role"></span></div>
+  <div class="actions">
+    <button onclick="openMyPageModal()">🙍 마이페이지</button>
+    <button onclick="openFeedbackModal()">💡 수정·추가 요청</button>
+    <button onclick="doLogout()">로그아웃</button>
+  </div>
+</div>
+<div class="status" id="status"><span class="dot"></span><span id="status-text">연결 확인 중...</span></div>
+<div class="section-label">📋 빠른 조회 <span class="hint">— 검사명을 누르면 아래에 하위 항목이 나와요. AI 없이 즉시 답변돼요.</span></div>
+<div class="lookup-names" id="lookup-names"></div>
+<div class="lookup-detail" id="lookup-detail">
+  <span class="lookup-detail-title" id="lookup-detail-title"></span>
+  <div class="lookup-detail-fields" id="lookup-detail-fields"></div>
+</div>
+
+<div class="section-label">💬 직접 질문하기 <span class="hint">— 자유롭게 문장으로 물어보세요. AI가 답하므로 시간이 걸려요.</span></div>
+<div id="chat"></div>
+<div class="input-area">
+  <input type="text" id="question" placeholder="질문을 입력하세요 (예: EGD 금식 얼마나?)" onkeydown="if(event.key==='Enter')send()"/>
+  <button id="send" onclick="send()">전송</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="feedback-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-title">💡 수정·추가 요청 / 피드백</div>
+    <select id="fb-category">
+      <option value="수정요청">수정요청 (기존 내용이 틀렸어요)</option>
+      <option value="추가요청">추가요청 (새 검사·항목을 넣어주세요)</option>
+      <option value="기타피드백">기타 피드백</option>
+    </select>
+    <input type="text" id="fb-target" placeholder="관련 검사명 (선택)" />
+    <textarea id="fb-content" rows="4" placeholder="내용을 자세히 적어주세요"></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeFeedbackModal()">취소</button>
+      <button class="btn-submit" onclick="submitFeedback()">제출</button>
+    </div>
+    <div id="fb-result"></div>
+  </div>
+</div>
+
+<div id="notify-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-title">🔔 내가 보낸 요청 처리 결과</div>
+    <div id="notify-list"></div>
+    <div class="modal-actions">
+      <button class="btn-submit" onclick="closeNotifyModal()">확인</button>
+    </div>
+  </div>
+</div>
+
+<div id="mypage-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-card" style="max-width:420px; max-height:85vh; overflow-y:auto;">
+    <div class="modal-title">🙍 마이페이지</div>
+
+    <div class="mp-section-title">프로필</div>
+    <input type="text" id="mp-id" disabled />
+    <input type="text" id="mp-role" disabled />
+    <input type="text" id="mp-name" placeholder="표시 이름" />
+    <button class="mp-btn" onclick="saveProfile()">이름 저장</button>
+    <div class="mp-msg" id="mp-profile-msg"></div>
+
+    <div class="mp-section-title">비밀번호 변경</div>
+    <input type="password" id="mp-cur-pw" placeholder="현재 비밀번호" />
+    <input type="password" id="mp-new-pw" placeholder="새 비밀번호 (4자 이상)" />
+    <input type="password" id="mp-new-pw2" placeholder="새 비밀번호 확인" />
+    <button class="mp-btn" onclick="changeMyPassword()">비밀번호 변경</button>
+    <div class="mp-msg" id="mp-pw-msg"></div>
+
+    <div class="mp-section-title">내 요청 내역</div>
+    <div id="mp-requests"></div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeMyPageModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BE = "http://127.0.0.1:8000";
+
+const SECTION_LABELS = ["목적", "검사 전 간호", "검사 후 간호", "주의사항"];
+
+// ===================== 로그인 / 인증 =====================
+let AUTH_TOKEN = localStorage.getItem("auth_token") || null;
+let CURRENT_USER = null;
+
+// 로그인이 필요한 API는 이 함수로 호출한다. 토큰을 자동으로 붙이고,
+// 401(로그인 만료)이 오면 자동으로 로그인 화면으로 돌려보낸다.
+async function authFetch(url, options = {}) {
+  const headers = Object.assign({}, options.headers, { "Authorization": "Bearer " + AUTH_TOKEN });
+  const resp = await fetch(url, Object.assign({}, options, { headers }));
+  if (resp.status === 401) {
+    showLoginScreen("로그인이 만료되었습니다. 다시 로그인해주세요.");
+    throw new Error("unauthorized");
+  }
+  return resp;
+}
+
+function showLoginScreen(message) {
+  AUTH_TOKEN = null;
+  CURRENT_USER = null;
+  localStorage.removeItem("auth_token");
+  document.getElementById("app-root").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("login-error").textContent = message || "";
+}
+
+function showApp() {
+  document.getElementById("login-screen").style.display = "none";
+  document.getElementById("app-root").style.display = "block";
+  document.getElementById("user-name").textContent = CURRENT_USER.name;
+  document.getElementById("user-role").textContent = "(" + CURRENT_USER.role + (CURRENT_USER.is_admin ? " · 관리자" : "") + ")";
+  checkHealth();
+  loadLookupGroups();
+  checkMyFeedbackNotifications();
+}
+
+// 내가 보낸 요청 중 관리자가 처리(반영완료/반려)했는데 아직 못 본 게 있으면 팝업으로 보여준다.
+async function checkMyFeedbackNotifications() {
+  try {
+    const r = await authFetch(BE + "/api/my/feedback");
+    const items = await r.json();
+    const unseen = items.filter(f => !f.notified && (f.status === "반영완료" || f.status === "반려"));
+    if (unseen.length === 0) return;
+
+    document.getElementById("notify-list").innerHTML = unseen.map(f => `
+      <div style="margin-bottom:10px; padding-bottom:10px; border-bottom:1px dashed var(--line);">
+        <div style="font-size:12.5px;"><b>${f.category}</b>${f.target ? " · " + f.target : ""}</div>
+        <div style="font-size:12px; color:var(--ink-soft); margin:4px 0; white-space:pre-wrap;">${f.content}</div>
+        <div style="font-size:12.5px; font-weight:700; color:${f.status === "반영완료" ? "#157347" : "var(--sam-red)"};">${f.status}</div>
+        ${f.admin_note ? `<div style="font-size:11.5px; color:var(--ink-soft); margin-top:3px;">관리자 메모: ${f.admin_note}</div>` : ""}
+      </div>
+    `).join("");
+    document.getElementById("notify-modal").style.display = "flex";
+
+    for (const f of unseen) {
+      try { await authFetch(`${BE}/api/my/feedback/${f.id}/ack`, { method: "POST" }); } catch {}
+    }
+  } catch {}
+}
+
+function closeNotifyModal() {
+  document.getElementById("notify-modal").style.display = "none";
+}
+
+// ===================== 마이페이지 =====================
+function openMyPageModal() {
+  document.getElementById("mp-id").value = CURRENT_USER.id;
+  document.getElementById("mp-role").value = CURRENT_USER.role + (CURRENT_USER.is_admin ? " · 관리자" : "");
+  document.getElementById("mp-name").value = CURRENT_USER.name;
+  document.getElementById("mp-cur-pw").value = "";
+  document.getElementById("mp-new-pw").value = "";
+  document.getElementById("mp-new-pw2").value = "";
+  document.getElementById("mp-profile-msg").textContent = "";
+  document.getElementById("mp-pw-msg").textContent = "";
+  document.getElementById("mypage-modal").style.display = "flex";
+  loadMyRequests();
+}
+
+function closeMyPageModal() {
+  document.getElementById("mypage-modal").style.display = "none";
+}
+
+async function saveProfile() {
+  const name = document.getElementById("mp-name").value.trim();
+  const msgEl = document.getElementById("mp-profile-msg");
+  if (!name) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = "이름을 입력해주세요."; return; }
+  try {
+    const r = await authFetch(BE + "/api/me", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name })
+    });
+    const d = await r.json();
+    if (!r.ok) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = d.error || "저장 실패"; return; }
+    CURRENT_USER = d;
+    document.getElementById("user-name").textContent = CURRENT_USER.name;
+    msgEl.style.color = "#157347";
+    msgEl.textContent = "저장됐습니다.";
+  } catch {}
+}
+
+async function changeMyPassword() {
+  const cur = document.getElementById("mp-cur-pw").value;
+  const pw1 = document.getElementById("mp-new-pw").value;
+  const pw2 = document.getElementById("mp-new-pw2").value;
+  const msgEl = document.getElementById("mp-pw-msg");
+
+  if (!cur || !pw1) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = "현재/새 비밀번호를 입력해주세요."; return; }
+  if (pw1 !== pw2) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = "새 비밀번호가 서로 다릅니다."; return; }
+
+  try {
+    const r = await authFetch(BE + "/api/auth/change-password", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: cur, new_password: pw1 })
+    });
+    const d = await r.json();
+    if (!r.ok) { msgEl.style.color = "var(--sam-red)"; msgEl.textContent = d.error || "변경 실패"; return; }
+    msgEl.style.color = "#157347";
+    msgEl.textContent = "비밀번호가 변경됐습니다.";
+    document.getElementById("mp-cur-pw").value = "";
+    document.getElementById("mp-new-pw").value = "";
+    document.getElementById("mp-new-pw2").value = "";
+  } catch {}
+}
+
+async function loadMyRequests() {
+  const el = document.getElementById("mp-requests");
+  el.innerHTML = `<div class="mp-empty">불러오는 중...</div>`;
+  try {
+    const r = await authFetch(BE + "/api/my/feedback");
+    const items = await r.json();
+    if (items.length === 0) {
+      el.innerHTML = `<div class="mp-empty">아직 제출한 요청이 없어요.</div>`;
+      return;
+    }
+    el.innerHTML = items.map(f => `
+      <div class="mp-req-item">
+        <div class="top">
+          <span><b>${f.category}</b>${f.target ? " · " + f.target : ""}</span>
+          <span class="mp-status ${f.status}">${f.status}</span>
+        </div>
+        <div class="content">${f.content}</div>
+        ${f.admin_note ? `<div style="font-size:11px; color:var(--ink-soft);">관리자 메모: ${f.admin_note}</div>` : ""}
+      </div>
+    `).join("");
+  } catch {
+    el.innerHTML = `<div class="mp-empty">불러오지 못했습니다.</div>`;
+  }
+}
+
+async function doLogin() {
+  const id = document.getElementById("login-id").value.trim();
+  const pw = document.getElementById("login-pw").value;
+  const errEl = document.getElementById("login-error");
+  if (!id || !pw) {
+    errEl.textContent = "아이디와 비밀번호를 입력해주세요.";
+    return;
+  }
+  try {
+    const r = await fetch(BE + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, password: pw })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errEl.textContent = d.error || "로그인에 실패했습니다.";
+      return;
+    }
+    AUTH_TOKEN = d.token;
+    CURRENT_USER = d.user;
+    localStorage.setItem("auth_token", AUTH_TOKEN);
+    errEl.textContent = "";
+    showApp();
+  } catch {
+    errEl.textContent = "서버에 연결할 수 없습니다. 백엔드가 실행 중인지 확인하세요.";
+  }
+}
+
+async function doLogout() {
+  try { await authFetch(BE + "/api/auth/logout", { method: "POST" }); } catch {}
+  showLoginScreen("");
+}
+
+// 페이지를 열었을 때 이미 로그인되어 있으면(토큰이 남아있으면) 바로 앱 화면을 보여준다.
+async function initAuth() {
+  if (!AUTH_TOKEN) { showLoginScreen(""); return; }
+  try {
+    const r = await fetch(BE + "/api/auth/me", { headers: { "Authorization": "Bearer " + AUTH_TOKEN } });
+    if (!r.ok) { showLoginScreen(""); return; }
+    CURRENT_USER = await r.json();
+    showApp();
+  } catch {
+    showLoginScreen("");
+  }
+}
+
+// ===================== 피드백 / 수정·추가 요청 =====================
+function openFeedbackModal() {
+  document.getElementById("fb-target").value = "";
+  document.getElementById("fb-content").value = "";
+  document.getElementById("fb-result").textContent = "";
+  document.getElementById("feedback-modal").style.display = "flex";
+}
+
+function closeFeedbackModal() {
+  document.getElementById("feedback-modal").style.display = "none";
+}
+
+async function submitFeedback() {
+  const category = document.getElementById("fb-category").value;
+  const target = document.getElementById("fb-target").value.trim();
+  const content = document.getElementById("fb-content").value.trim();
+  const resultEl = document.getElementById("fb-result");
+  if (!content) {
+    resultEl.style.color = "var(--sam-red)";
+    resultEl.textContent = "내용을 입력해주세요.";
+    return;
+  }
+  try {
+    const r = await authFetch(BE + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category, target, content })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      resultEl.style.color = "var(--sam-red)";
+      resultEl.textContent = d.error || "제출에 실패했습니다.";
+      return;
+    }
+    resultEl.style.color = "#157347";
+    resultEl.textContent = "제출됐습니다. 관리자 확인 후 반영돼요. 감사합니다!";
+    setTimeout(closeFeedbackModal, 1200);
+  } catch {}
+}
+
+async function checkHealth() {
+  const statusEl = document.getElementById("status");
+  const textEl = document.getElementById("status-text");
+  try {
+    const r = await fetch(BE + "/health");
+    const d = await r.json();
+    if (d.status === "ok") {
+      statusEl.className = "status ok";
+      textEl.textContent = "서버 연결됨";
+    } else {
+      throw new Error("unexpected health response");
+    }
+  } catch {
+    statusEl.className = "status down";
+    textEl.textContent = "서버 연결 안됨 — 백엔드를 먼저 실행하세요";
+  }
+}
+
+const FIELD_LABELS = {
+  "검사전간호": "검사 전 간호",
+  "검사후간호": "검사 후 간호",
+  "금식시간": "금식시간",
+  "주의사항": "주의사항"
+};
+
+// 데이터 파일(엑셀)에 있는 검사 목록을 불러와 이름 버튼 한 줄을 자동으로 만든다.
+// 항목이 늘어나도 이 화면 코드는 그대로 두면 된다.
+async function loadLookupGroups() {
+  const namesEl = document.getElementById("lookup-names");
+  namesEl.innerHTML = "";
+  try {
+    const r = await authFetch(BE + "/api/items");
+    const items = await r.json();
+    items.forEach(it => {
+      const btn = document.createElement("button");
+      btn.className = "lookup-name-btn";
+      btn.textContent = it.검사명;
+      btn.addEventListener("click", () => selectItem(it.검사명, btn));
+      namesEl.appendChild(btn);
+    });
+  } catch {
+    namesEl.innerHTML = `<span style="font-size:12px;color:var(--ink-soft)">목록을 불러오지 못했습니다. 백엔드가 실행 중인지 확인하세요.</span>`;
+  }
+}
+
+// 이름 버튼을 누르면 아래 고정된 한 자리(lookup-detail)에만 하위 항목 4개가 나온다.
+// (onclick 문자열 조합 대신 이벤트 리스너를 붙여서, 검사명에 괄호 등이 있어도 안전하다.)
+function selectItem(name, btn) {
+  document.querySelectorAll(".lookup-name-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  document.getElementById("lookup-detail-title").textContent = name;
+  const fieldsEl = document.getElementById("lookup-detail-fields");
+  fieldsEl.innerHTML = "";
+  Object.keys(FIELD_LABELS).forEach(field => {
+    const fbtn = document.createElement("button");
+    fbtn.className = "lookup-field";
+    fbtn.textContent = FIELD_LABELS[field];
+    fbtn.addEventListener("click", () => doLookup(name, field));
+    fieldsEl.appendChild(fbtn);
+  });
+  document.getElementById("lookup-detail").classList.add("open");
+}
+
+// AI를 거치지 않고 데이터 파일 값을 그대로 즉시 보여준다.
+async function doLookup(item, field) {
+  const chat = document.getElementById("chat");
+  const label = FIELD_LABELS[field] || field;
+  chat.innerHTML += `<div class="msg user"><span>${item} — ${label}</span></div>`;
+
+  const botDiv = document.createElement("div");
+  botDiv.className = "msg bot";
+  botDiv.innerHTML = `<span>조회 중...</span>`;
+  chat.appendChild(botDiv);
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const r = await authFetch(`${BE}/api/lookup?item=${encodeURIComponent(item)}&field=${encodeURIComponent(field)}`);
+    const d = await r.json();
+    if (!r.ok) {
+      botDiv.className = "msg blocked";
+      botDiv.innerHTML = `<span>⚠ ${d.error || "조회 실패"}</span>`;
+      return;
+    }
+    botDiv.innerHTML = `<div class="badge">⚡ 즉시조회 (AI 미사용)</div><span>${d.value}</span><div class="source">근거: ${d.source}</div>`;
+  } catch {
+    botDiv.className = "msg blocked";
+    botDiv.innerHTML = `<span>오류: 백엔드 서버가 실행 중인지 확인하세요.</span>`;
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function ask(q) {
+  document.getElementById("question").value = q;
+  send();
+}
+
+// 환자 식별정보로 의심되는 입력(6자리 이상 연속 숫자, 환자명/주민번호/등록번호)을 프론트에서 먼저 막는다.
+function containsPatientInfo(text) {
+  // 전화번호·주민번호처럼 하이픈으로 끊어 쓴 숫자도 잡아내기 위해
+  // 숫자·하이픈 덩어리를 찾은 뒤 하이픈을 지우고 숫자만 6자리 이상인지 확인한다.
+  const runs = text.match(/[\d\-]+/g) || [];
+  if (runs.some(r => r.replace(/-/g, "").length >= 6)) return true;
+  return ["환자명", "주민번호", "등록번호"].some(w => text.includes(w));
+}
+
+function renderBlockedMessage(chat) {
+  chat.innerHTML += `<div class="msg blocked"><span>⚠ 환자 식별정보는 입력할 수 없습니다 (더미전용).</span></div>`;
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// 답변을 [목적]/[검사 전 간호]/[검사 후 간호]/[주의사항]/[근거: ...] 태그 순서대로 훑으면서
+// [목적]이 나올 때마다 새 카드 묶음을 시작한다. 검사가 여러 개 언급되면 그만큼 묶음이 여러 개 생긴다.
+function parseAnswerGroups(fullText) {
+  const tagRegex = /\[(목적|검사 전 간호|검사 후 간호|주의사항|근거:[^\]]*)\]/g;
+  const matches = [...fullText.matchAll(tagRegex)];
+  const groups = [];
+  let current = null;
+
+  matches.forEach((m, i) => {
+    const label = m[1];
+    const start = m.index + m[0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : fullText.length;
+    const content = fullText.slice(start, end).trim();
+
+    if (label === "목적") {
+      current = {sections: {}, source: null};
+      groups.push(current);
+      current.sections["목적"] = content;
+    } else if (label.startsWith("근거:")) {
+      if (current) current.source = label.slice(3).trim();
+    } else if (current && SECTION_LABELS.includes(label)) {
+      current.sections[label] = content;
+    }
+  });
+
+  return groups;
+}
+
+// 모델이 위 태그 형식으로 답하면 카드 묶음(검사당 4개 카드 + 출처)으로 구조화해서 보여준다.
+// 형식이 없으면(일반 질문·집계 질문 등) 그냥 일반 텍스트 + 출처로 보여준다.
+function renderAnswer(container, fullText) {
+  fullText = fullText.replace(/\\n/g, "\n"); // 백엔드에서 이스케이프해서 보낸 줄바꿈을 복원
+  const groups = parseAnswerGroups(fullText);
+
+  container.innerHTML = "";
+
+  if (groups.length > 0) {
+    groups.forEach(group => {
+      const wrap = document.createElement("div");
+      wrap.className = "answer-group";
+
+      const cards = document.createElement("div");
+      cards.className = "cards";
+      SECTION_LABELS.forEach(label => {
+        if (!group.sections[label]) return;
+        const card = document.createElement("div");
+        card.className = "card" + (label === "주의사항" ? " warning-card" : "");
+        card.innerHTML = `<h4>${label}</h4><div>${group.sections[label]}</div>`;
+        cards.appendChild(card);
+      });
+      wrap.appendChild(cards);
+
+      if (group.source) {
+        const src = document.createElement("div");
+        src.className = "source";
+        src.textContent = "근거: " + group.source;
+        wrap.appendChild(src);
+      }
+
+      container.appendChild(wrap);
+    });
+  } else {
+    // 카드 형식이 아닌 경우(일반 질문, 집계 질문, "확인되지 않습니다" 등)
+    const sourceMatch = fullText.match(/\[근거:\s*([^\]]+)\]/);
+    const source = sourceMatch ? sourceMatch[1].trim() : null;
+    const bodyText = fullText.replace(/\[근거:[^\]]+\]/, "").trim();
+
+    const span = document.createElement("span");
+    span.textContent = bodyText;
+    container.appendChild(span);
+
+    if (source) {
+      const src = document.createElement("div");
+      src.className = "source";
+      src.textContent = "근거: " + source;
+      container.appendChild(src);
+    }
+  }
+}
+
+async function send() {
+  const q = document.getElementById("question").value.trim();
+  if (!q) return;
+  document.getElementById("question").value = "";
+
+  const chat = document.getElementById("chat");
+  chat.innerHTML += `<div class="msg user"><span>${q}</span></div>`;
+  chat.scrollTop = chat.scrollHeight;
+
+  if (containsPatientInfo(q)) {
+    renderBlockedMessage(chat);
+    return;
+  }
+
+  const botDiv = document.createElement("div");
+  botDiv.className = "msg bot";
+  const streamSpan = document.createElement("span");
+  streamSpan.textContent = "▌";
+  botDiv.appendChild(streamSpan);
+  chat.appendChild(botDiv);
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const resp = await authFetch(BE + "/api/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: q})
+    });
+
+    if (!resp.ok) {
+      const errBody = await resp.json().catch(() => ({}));
+      botDiv.className = "msg blocked";
+      botDiv.innerHTML = `<span>⚠ ${errBody.error || "요청이 거부되었습니다."}</span>`;
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let buffer = ""; // 네트워크 청크가 줄 중간에서 끊길 수 있어 다음 조각과 합칠 때까지 보관
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split("\n");
+      buffer = lines.pop(); // 마지막 줄은 아직 끝나지 않았을 수 있으므로 다음 루프로 남겨둔다
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          const token = line.slice(6);
+          if (token === "[DONE]") continue;
+          text += token;
+          streamSpan.textContent = text.replace(/\\n/g, "\n") + "▌";
+          chat.scrollTop = chat.scrollHeight;
+        }
+      }
+    }
+
+    renderAnswer(botDiv, text);
+    chat.scrollTop = chat.scrollHeight;
+  } catch (e) {
+    botDiv.className = "msg blocked";
+    botDiv.innerHTML = `<span>오류: 백엔드 서버가 실행 중인지 확인하세요.</span>`;
+  }
+}
+
+initAuth();
+</script>
+<!-- 과정 통합 인증 서버 연동 (숙제) — 강사님 쪽 앱 권한(grant) 부여가 끝나면 아래 주석을 해제하세요.
+     지금 켜두면 실제 권한이 아직 없어서(role_level 0) 화면만 가리고 로그인은 안 되니 꺼둡니다. -->
+<!-- <script src="http://121.138.151.6:8091/auth-widget.js"></script> -->
+</body>
+</html>
